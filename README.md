@@ -322,9 +322,27 @@ Open the Vite URL shown in the terminal (normally
 | `PORT` | `8000` | HTTP and Socket.IO port |
 | `MONGODB_URI` | Required | Atlas SRV connection string selecting the `unichat` database |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated browser origins |
-| `JWT_SECRET` | `devsecret` in the current experimental auth code | Local token signing only; replace it in `.env` |
+| `NODE_ENV` | `development` in the example | Enables local-only behavior when set to `development` |
+| `JWT_SECRET` | Required, random, at least 32 characters | Signs access tokens and hashes local verification codes |
+| `UNIVERSITY_EMAIL_DOMAINS` | `srmap.edu.in` in the example | Exact comma-separated domains allowed to register |
+| `DEV_OTP_MODE` | `true` in the example | Shows verification code in the response only outside production |
 
-The current login route still accepts arbitrary non-empty credentials and
-is a development stub, not university authentication. Email verification
-and real accounts are Stage 3 work. Do not use the placeholder JWT secret
-or login route outside local development.
+The authentication API is available at `/auth/register`,
+`/auth/verify-email`, `/auth/login`, `/auth/me`, and `/auth/logout`.
+Passwords are bcrypt-hashed. Verification codes are stored as keyed hashes,
+expire after 10 minutes, and allow up to five attempts. The registration
+email domain must exactly match an entry in `UNIVERSITY_EMAIL_DOMAINS`.
+
+SMTP delivery is not configured. In local development, set
+`NODE_ENV=development` and `DEV_OTP_MODE=true`; the registration response
+and page then show the OTP and explicitly state that no email was sent.
+This mode is enabled only when both settings are explicit. Generate a
+private `JWT_SECRET` locally before starting the backend:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Set the resulting value in `server/.env` without sharing it. Open
+`http://localhost:5173/auth.html` to register or sign in. Logout clears the
+browser's token; access tokens expire after eight hours.

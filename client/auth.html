@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4efeb" />
+    <title>Join UniChat — Your campus. Your people.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/auth.css" />
+  </head>
+  <body>
+    <header class="auth-header">
+      <a class="auth-wordmark" href="/" aria-label="UniChat home">UNI<span>CHAT</span><i>®</i></a>
+      <a class="back-link" href="/">Back to the good stuff <span>↗</span></a>
+    </header>
+
+    <main class="auth-layout">
+      <section class="auth-story" aria-labelledby="story-title">
+        <p class="story-kicker"><span></span> YOUR CAMPUS. YOUR PEOPLE.</p>
+        <h1 id="story-title">GOOD<br />TALKS<br />START <em>HERE.</em></h1>
+        <p>One campus-wide community, and a new conversation just a hello away.</p>
+        <div class="story-art"><img src="/images/unichat-students.webp" alt="Students connecting over a video call" /><span class="story-badge">✳<small>MADE FOR<br />CAMPUS LIFE</small></span></div>
+      </section>
+
+      <section class="auth-card" aria-labelledby="form-title">
+        <div class="auth-sticker" aria-hidden="true">☺</div>
+        <div id="signed-in-view" class="signed-in-view" hidden>
+          <p class="form-kicker">YOU’RE IN <span>✳</span></p>
+          <h2 id="welcome-title">HEY, FRIEND.</h2>
+          <p class="form-copy">Your UniChat account is ready. Random chat and community features will appear here as they’re added.</p>
+          <button id="logout-button" class="auth-button" type="button">Log out <span>↗</span></button>
+        </div>
+
+        <div id="auth-forms">
+          <div class="form-heading">
+            <p class="form-kicker" id="form-kicker">CAMPUS ACCESS <span>✳</span></p>
+            <h2 id="form-title">WELCOME<br />BACK.</h2>
+            <p class="form-copy" id="form-copy">Sign in with your verified university email.</p>
+          </div>
+
+          <form id="login-form" novalidate>
+            <label for="login-email">University email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@your-university.edu" required />
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
+            <button class="auth-button" type="submit">Log in <span>↗</span></button>
+            <p class="mode-switch">New around here? <button type="button" data-show="register">Create an account</button></p>
+          </form>
+
+          <form id="register-form" novalidate hidden>
+            <label for="register-name">Display name</label>
+            <input id="register-name" name="displayName" type="text" autocomplete="nickname" minlength="2" maxlength="40" placeholder="What should we call you?" required />
+            <label for="register-email">University email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@srmap.edu.in" required />
+            <label for="register-password">Password <span>12 characters minimum</span></label>
+            <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="Make it a good one" required />
+            <button class="auth-button" type="submit">Create account <span>↗</span></button>
+            <p class="mode-switch">Already with us? <button type="button" data-show="login">Log in</button></p>
+          </form>
+
+          <form id="verify-form" novalidate hidden>
+            <label for="verify-email">University email</label>
+            <input id="verify-email" name="email" type="email" autocomplete="email" required />
+            <label for="verify-code">Six-digit verification code</label>
+            <input id="verify-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required />
+            <button class="auth-button" type="submit">Verify email <span>↗</span></button>
+            <p class="mode-switch">Already verified? <button type="button" data-show="login">Log in</button></p>
+          </form>
+        </div>
+        <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+        <small class="privacy-note">Your university email stays private. It won’t appear on your public profile.</small>
+      </section>
+    </main>
+    <footer class="auth-footer"><span>UNI<span>CHAT</span></span><span>YOUR CAMPUS. YOUR PEOPLE. YOUR CONVERSATIONS.</span><a href="/">HOME ↗</a></footer>
+    <script type="module" src="/auth.js"></script>
+  </body>
+</html>

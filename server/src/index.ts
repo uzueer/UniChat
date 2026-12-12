@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import jwt from 'jsonwebtoken';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { connectDatabase, disconnectDatabase, isDatabaseConnected } from './database';
+import { authenticatedSocketUserId, validateAuthConfiguration } from './auth';
+import { authRouter } from './authRoutes';
 
 const app = express();
 const httpServer = createServer(app);
@@ -13,7 +14,6 @@ const corsOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://1
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
-const JWT_SECRET = process.env.JWT_SECRET || 'devsecret';
 
 app.use(cors({ origin: corsOrigins }));
 app.use(express.json({ limit: '1mb' }));
@@ -30,15 +30,10 @@ app.get('/health', (_req, res) => {
 // simple socket auth middleware
 io.use((socket, next) => {
   const token = socket.handshake.auth && socket.handshake.auth.token;
-  if (!token) return next(new Error('Authentication error'));
-  try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    // attach user payload to socket.data
-    socket.data.user = payload;
-    next();
-  } catch (err) {
-    next(new Error('Authentication error'));
-  }
+  const userId = authenticatedSocketUserId(token);
+  if (!userId) return next(new Error('Authentication error'));
+  socket.data.userId = userId;
+  next();
 });
 
 import { handelStart, handelDisconnect, getType } from './lib';
@@ -111,18 +106,7 @@ io.on('connection', (socket) => {
 
 });
 
-// simple socket auth middleware
-// simple auth route for local development
-app.post('/auth/login', (req, res) => {
-  const { username, password } = req.body;
-  if (typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password.trim()) {
-    return res.status(400).json({ error: 'Username and password are required' });
-  }
-
-  // For local dev accept any credentials and return a signed token
-  const token = jwt.sign({ username }, JWT_SECRET, { expiresIn: '8h' });
-  res.json({ token });
-});
+app.use('/auth', authRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -158,6 +142,7 @@ process.on('SIGINT', () => { void shutdown('SIGINT'); });
 process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
 
 async function start(): Promise<void> {
+  validateAuthConfiguration();
   await connectDatabase();
   await new Promise<void>((resolve, reject) => {
     httpServer.once('error', reject);
@@ -170,7 +155,7 @@ async function start(): Promise<void> {
 }
 
 void start().catch(async () => {
-  console.error('Could not connect to MongoDB Atlas or start the backend. Check MONGODB_URI, the Atlas IP access list, and the database user.');
+  console.error('Could not configure or start the backend. Check MONGODB_URI, JWT_SECRET, UNIVERSITY_EMAIL_DOMAINS, and Atlas network access.');
   await disconnectDatabase();
   process.exitCode = 1;
 });
