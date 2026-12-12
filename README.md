@@ -261,3 +261,70 @@ https://video.uzueer.in
 
 ✅ Fully deployed
 ✅ Production-ready
+
+---
+
+# UniChat local development
+
+The local app uses Node.js 20.19 or newer and npm 10 or newer. This
+workspace was checked with Node.js 22.23.2 and npm 10.9.8. The backend
+uses Mongoose 9 to connect to MongoDB Atlas using `MONGODB_URI` and the
+`unichat` database.
+
+## 1. Configure MongoDB Atlas
+
+Create an Atlas database user and add the backend machine's public IP to
+the Atlas project's IP access list. Copy `server/.env.example` to
+`server/.env`, then replace the `MONGODB_URI` placeholder with the Atlas
+SRV connection string. The URI must select `/unichat`, for example:
+
+```bash
+cp server/.env.example server/.env
+```
+
+Edit `server/.env` locally and keep it private. If the database password
+contains reserved URI characters, URL-encode those characters.
+
+## 2. Start the backend
+
+```bash
+cd server
+npm install
+npm run build
+npm start
+```
+
+The backend loads `server/.env`, verifies that the connection string uses
+Atlas SRV and selects the `unichat` database, then connects before
+accepting HTTP or Socket.IO traffic on port 8000. If Atlas rejects the
+connection, startup fails with a configuration hint and does not log the
+URI. Check the connection with `curl http://localhost:8000/health`; a
+healthy response includes `{"status":"ok","database":"connected"}`.
+
+## 3. Start the frontend
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal (normally
+`http://localhost:5173`). The backend CORS defaults allow that origin and
+`http://127.0.0.1:5173`.
+
+## Backend environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8000` | HTTP and Socket.IO port |
+| `MONGODB_URI` | Required | Atlas SRV connection string selecting the `unichat` database |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated browser origins |
+| `JWT_SECRET` | `devsecret` in the current experimental auth code | Local token signing only; replace it in `.env` |
+
+The current login route still accepts arbitrary non-empty credentials and
+is a development stub, not university authentication. Email verification
+and real accounts are Stage 3 work. Do not use the placeholder JWT secret
+or login route outside local development.
