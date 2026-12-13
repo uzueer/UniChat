@@ -346,3 +346,23 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 Set the resulting value in `server/.env` without sharing it. Open
 `http://localhost:5173/auth.html` to register or sign in. Logout clears the
 browser's token; access tokens expire after eight hours.
+
+## Random chat (Stage 4)
+
+After signing in, choose **Find a student** to open
+`http://localhost:5173/random-chat.html`. Use two different verified
+student accounts in separate browser profiles or private windows to test
+matching. Allow camera and microphone access in both sessions. Browsers
+only allow camera and microphone on `localhost` or a secure HTTPS site;
+opening the app from another device over plain HTTP will not grant access.
+
+Random chat reuses the existing WebRTC peer-to-peer flow and Socket.IO
+signaling. Matching is held in backend memory, so run one backend process
+for this local MVP. Matched sessions and text messages are stored in
+MongoDB. If the backend restarts, unfinished sessions are marked ended
+and users can match again. Chat supports JPG, PNG, GIF, WEBP, PDF, and TXT
+attachments up to 10 MB. Files are stored under `server/uploads/` (ignored
+by Git); downloads require a valid login and membership in that
+conversation. Local file storage is intended for development and will not
+be shared between backend instances or survive a clean deployment without
+a persistent disk.

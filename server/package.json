@@ -20,10 +20,12 @@
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.0",
     "mongoose": "^9.13.4",
+    "multer": "^2.5.0",
     "socket.io": "^4.7.2",
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "@types/multer": "^2.3.0",
     "typescript": "^6.0.2"
   }
 }

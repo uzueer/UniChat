@@ -6,6 +6,7 @@ import { Server } from 'socket.io';
 import { connectDatabase, disconnectDatabase, isDatabaseConnected } from './database';
 import { authenticatedSocketUserId, validateAuthConfiguration } from './auth';
 import { authRouter } from './authRoutes';
+import { createRandomChatRouter, endStaleRandomChatSessions, installRandomChat } from './randomChat';
 
 const app = express();
 const httpServer = createServer(app);
@@ -19,6 +20,7 @@ app.use(cors({ origin: corsOrigins }));
 app.use(express.json({ limit: '1mb' }));
 
 const io = new Server(httpServer, { cors: { origin: corsOrigins } });
+app.locals.io = io;
 
 app.get('/health', (_req, res) => {
   const databaseConnected = isDatabaseConnected();
@@ -36,77 +38,10 @@ io.use((socket, next) => {
   next();
 });
 
-import { handelStart, handelDisconnect, getType } from './lib';
-import { GetTypesResult, room } from './types';
-
-let online: number = 0;
-let roomArr: Array<room> = [];
-
-io.on('connection', (socket) => {
-  online++;
-  io.emit('online', online);
-
-  // on start
-  socket.on('start', cb => {
-    handelStart(roomArr, socket, cb, io);
-  })
-
-  // On disconnection
-  socket.on('disconnect', () => {
-    online--;
-    io.emit('online', online);
-    handelDisconnect(socket.id, roomArr, io);
-  });
-
-
-
-
-  /// ------- logic for webrtc connection ------
-
-  // on ice send
-  socket.on('ice:send', ({ candidate }) => {
-    let type: GetTypesResult = getType(socket.id, roomArr);
-    if (type) {
-      if (type?.type == 'p1') {
-        typeof (type?.p2id) == 'string'
-          && io.to(type.p2id).emit('ice:reply', { candidate, from: socket.id });
-      }
-      else if (type?.type == 'p2') {
-        typeof (type?.p1id) == 'string'
-          && io.to(type.p1id).emit('ice:reply', { candidate, from: socket.id });
-      }
-    }
-  });
-
-  // on sdp send
-  socket.on('sdp:send', ({ sdp }) => {
-    let type = getType(socket.id, roomArr);
-    if (type) {
-      if (type?.type == 'p1') {
-        typeof (type?.p2id) == 'string'
-          && io.to(type.p2id).emit('sdp:reply', { sdp, from: socket.id });
-      }
-      if (type?.type == 'p2') {
-        typeof (type?.p1id) == 'string'
-          && io.to(type.p1id).emit('sdp:reply', { sdp, from: socket.id });
-      }
-    }
-  })
-
-
-
-  /// --------- Messages -----------
-
-  // send message
-  socket.on("send-message", (input, type, roomid) => {
-    if (type == 'p1') type = 'You: ';
-    else if (type == 'p2') type = 'Stranger: ';
-    socket.to(roomid).emit('get-message', input, type);
-  })
-
-});
+installRandomChat(io);
 
 app.use('/auth', authRouter);
+app.use('/chat', createRandomChatRouter());
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -144,6 +79,7 @@ process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
 async function start(): Promise<void> {
   validateAuthConfiguration();
   await connectDatabase();
+  await endStaleRandomChatSessions();
   await new Promise<void>((resolve, reject) => {
     httpServer.once('error', reject);
     httpServer.listen(port, () => {

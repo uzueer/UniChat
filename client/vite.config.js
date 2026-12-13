@@ -7,6 +7,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         auth: resolve(__dirname, 'auth.html'),
+        randomChat: resolve(__dirname, 'random-chat.html'),
       },
     },
   },
