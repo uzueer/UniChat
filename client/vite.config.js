@@ -12,6 +12,7 @@ export default defineConfig({
         randomChat: resolve(__dirname, 'random-chat.html'),
         community: resolve(__dirname, 'community.html'),
         dashboard: resolve(__dirname, 'dashboard.html'),
+        spaces: resolve(__dirname, 'spaces.html'),
       },
     },
   },

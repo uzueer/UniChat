@@ -8,6 +8,7 @@ const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage.jsx'));
 const RandomChatPage = lazy(() => import('./pages/RandomChatPage.jsx'));
+const SpacesPage = lazy(() => import('./pages/SpacesPage.jsx'));
 
 function App() {
   return <BrowserRouter>
@@ -18,6 +19,7 @@ function App() {
         <Route path="/dashboard.html" element={<DashboardPage />} />
         <Route path="/community.html" element={<CommunityPage />} />
         <Route path="/random-chat.html" element={<RandomChatPage />} />
+        <Route path="/spaces.html" element={<SpacesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

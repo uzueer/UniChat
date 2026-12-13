@@ -8,6 +8,7 @@ import { authenticatedSocketUserId, validateAuthConfiguration } from './auth';
 import { authRouter } from './authRoutes';
 import { createRandomChatRouter, endStaleRandomChatSessions, installRandomChat } from './randomChat';
 import { communityRouter, initializeCommunityModels, installCommunitySockets } from './community';
+import { endStaleSpaces, initializeSpaceModels, installSpaceSockets, spacesRouter } from './spaces';
 
 const app = express();
 const httpServer = createServer(app);
@@ -41,10 +42,12 @@ io.use((socket, next) => {
 
 installRandomChat(io);
 installCommunitySockets(io);
+installSpaceSockets(io);
 
 app.use('/auth', authRouter);
 app.use('/chat', createRandomChatRouter());
 app.use('/community', communityRouter);
+app.use('/spaces', spacesRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -73,6 +76,7 @@ async function shutdown(signal: string): Promise<void> {
       resolve();
     }
   });
+  await endStaleSpaces();
   await disconnectDatabase();
 }
 
@@ -84,6 +88,8 @@ async function start(): Promise<void> {
   await connectDatabase();
   await endStaleRandomChatSessions();
   await initializeCommunityModels();
+  await initializeSpaceModels();
+  await endStaleSpaces();
   await new Promise<void>((resolve, reject) => {
     httpServer.once('error', reject);
     httpServer.listen(port, () => {

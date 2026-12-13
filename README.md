@@ -413,3 +413,26 @@ Public author data contains display name and optional avatar only; email
 addresses are not included. Post and reply creation are rate limited per
 authenticated account. Realtime events use `community:post-created`,
 `community:reply-created`, and `community:reaction-updated`.
+
+## Live Campus Rooms (Stage 6)
+
+Open `http://localhost:5173/spaces.html` after signing in. Students can
+create or join audio-only rooms, request to speak, and leave. Hosts can
+approve or decline speaking requests, remove participants, or end a room.
+Microphones start muted; listeners cannot transmit until the host approves
+them. Room and participant records are stored in MongoDB, while Socket.IO
+authenticates room operations with the signed-in account.
+
+The first version uses peer-to-peer WebRTC mesh and limits rooms to six
+participants. That cap is deliberate: each participant's browser maintains
+audio connections to other speaking participants. Use this for small
+conversations only; larger rooms require a media server (SFU). Browsers
+need microphone permission and a secure context (`localhost` or HTTPS).
+On backend restart, any previously live rooms are closed so students do
+not join rooms without an active host.
+
+The authenticated room endpoints are `GET /spaces`, `GET /spaces/:spaceId`,
+and `POST /spaces` with `{ "title": "..." }`. Socket.IO room events use
+the `space:` prefix for join/leave/end, speaker requests and moderation,
+mute state, and WebRTC signaling. The server checks room membership and
+host/speaker permissions before relaying signals or changing room roles.
