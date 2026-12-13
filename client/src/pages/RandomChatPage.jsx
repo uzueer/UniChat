@@ -22,7 +22,8 @@ export default function RandomChatPage() {
   const [remoteReady, setRemoteReady] = useState(false);
   const [toast, setToast] = useState(null);
   const [preview, setPreview] = useState('');
-  const [mediaReady, setMediaReady] = useState(false);
+  const [cameraAvailable, setCameraAvailable] = useState(false);
+  const [microphoneAvailable, setMicrophoneAvailable] = useState(false);
   const [cameraOn, setCameraOn] = useState(true);
   const [micOn, setMicOn] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -61,20 +62,47 @@ export default function RandomChatPage() {
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
-    setMediaReady(false); setCameraOn(true); setMicOn(true);
+    setCameraAvailable(false); setMicrophoneAvailable(false);
+    setCameraOn(true); setMicOn(true);
   }, []);
   const resetToIdle = useCallback((text = 'Ready when you are') => {
     activeSessionRef.current = null; pendingOfferRef.current = null; pendingCandidatesRef.current = [];
     cleanupPeer(); stopMedia(); setConnected(false); setBusy(false); setState('idle', text);
   }, [cleanupPeer, setState, stopMedia]);
   const beginMedia = useCallback(async () => {
-    if (localStreamRef.current) return;
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera and microphone require localhost or a secure HTTPS site.');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    if (localStreamRef.current) return localStreamRef.current;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraOn(false); setMicOn(false);
+      notify('Camera and microphone require localhost or a secure HTTPS site. You can still match and use text chat.', 'error');
+      return null;
+    }
+    let stream;
+    let cameraError;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    } catch (error) {
+      cameraError = error;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        setCameraOn(false);
+        notify('The camera could not start. Continuing with audio and text; close other apps using the camera to restore video.', 'error');
+      } catch {
+        setCameraOn(false); setMicOn(false);
+        const detail = cameraError?.name === 'NotAllowedError'
+          ? 'Allow camera and microphone access in your browser settings.'
+          : cameraError?.name === 'NotFoundError'
+            ? 'No camera is available. You can still match and use text chat.'
+            : 'The camera may be busy in another tab or app. You can still match and use text chat.';
+        notify(detail, 'error');
+        return null;
+      }
+    }
     localStreamRef.current = stream;
     if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-    setMediaReady(true);
-  }, []);
+    setCameraAvailable(stream.getVideoTracks().length > 0);
+    setMicrophoneAvailable(stream.getAudioTracks().length > 0);
+    return stream;
+  }, [notify]);
   const flushCandidates = useCallback(async () => {
     const peer = peerRef.current;
     if (!peer?.remoteDescription) return;
@@ -95,12 +123,24 @@ export default function RandomChatPage() {
       { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
     ] });
     peerRef.current = peer;
-    localStreamRef.current?.getTracks().forEach((track) => peer.addTrack(track, localStreamRef.current));
-    peer.ontrack = (event) => { if (remoteVideoRef.current) remoteVideoRef.current.srcObject = event.streams[0]; setRemoteReady(true); setState('connected', 'Connected'); };
+    const localTracks = localStreamRef.current?.getTracks() ?? [];
+    localTracks.forEach((track) => peer.addTrack(track, localStreamRef.current));
+    const localKinds = new Set(localTracks.map((track) => track.kind));
+    if (!localKinds.has('audio')) peer.addTransceiver('audio', { direction: 'recvonly' });
+    if (!localKinds.has('video')) peer.addTransceiver('video', { direction: 'recvonly' });
+    peer.ontrack = (event) => {
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = event.streams[0];
+      const hasVideo = event.streams[0]?.getVideoTracks().some((track) => track.readyState === 'live');
+      setRemoteReady(Boolean(hasVideo));
+      setState('connected', hasVideo ? 'Connected' : 'Audio/text connected · video unavailable');
+    };
     peer.onicecandidate = (event) => { if (event.candidate) socketRef.current?.emit('webrtc:ice-candidate', { sessionId, candidate: event.candidate.toJSON() }); };
     peer.onconnectionstatechange = () => {
       if (peerRef.current !== peer) return;
-      if (peer.connectionState === 'connected') setState('connected', 'Connected');
+      if (peer.connectionState === 'connected') {
+        const remoteHasVideo = remoteVideoRef.current?.srcObject?.getVideoTracks().some((track) => track.readyState === 'live');
+        setState('connected', remoteHasVideo ? 'Connected' : 'Audio/text connected · video unavailable');
+      }
       else if (peer.connectionState === 'disconnected') {
         setState('connecting', 'Reconnecting…');
         setTimeout(() => { if (peerRef.current === peer && peer.connectionState === 'disconnected') { socketRef.current?.emit('match:leave'); notify('The video connection could not be restored. Find another student to continue.', 'error'); } }, 8000);
@@ -138,11 +178,10 @@ export default function RandomChatPage() {
     pendingOfferRef.current = null; pendingCandidatesRef.current = []; activeSessionRef.current = match.sessionId;
     setPeerName(match.peer?.displayName || 'Student'); setBusy(false); setConnected(true); setState('connecting', 'Matched · connecting');
     await loadHistory(match.sessionId);
-    try { await beginMedia(); } catch (error) { notify(error.message, 'error'); }
     buildPeer(match.sessionId, match.initiator);
     setPeerName(match.peer?.displayName || 'Student');
     if (!match.initiator && pendingOfferRef.current) { const offer = pendingOfferRef.current; pendingOfferRef.current = null; await handleOffer(offer); }
-  }, [beginMedia, buildPeer, handleOffer, loadHistory, notify, setState]);
+  }, [buildPeer, handleOffer, loadHistory, notify, setState]);
 
   useEffect(() => {
     if (!token) { window.location.replace('/auth.html'); return undefined; }
@@ -178,8 +217,9 @@ export default function RandomChatPage() {
 
   const startMatch = async () => {
     setBusy(true); setState('searching', 'Finding someone…');
-    try { await beginMedia(); socketRef.current?.emit('match:join'); }
-    catch (error) { setBusy(false); setState('error', 'Camera unavailable'); notify(error.message, 'error'); }
+    try { await beginMedia(); }
+    catch { notify('Media could not start. You can still match and use text chat.', 'error'); }
+    socketRef.current?.emit('match:join');
   };
   const nextMatch = () => { cleanupPeer(); setMessages([]); setBusy(true); setState('searching', 'Finding someone new…'); socketRef.current?.emit('match:next'); };
   const leaveMatch = () => { socketRef.current?.emit('match:leave'); resetToIdle(); };
@@ -206,8 +246,8 @@ export default function RandomChatPage() {
   return <div className="random-chat-page">
     <header className="chat-header"><a className="wordmark" href="/dashboard.html">UNI<span>CHAT</span><i>®</i></a><div className="chat-header-right"><span className="privacy-label">UNIVERSITY STUDENTS ONLY</span><button className="text-button" type="button" onClick={logout}>Log out ↗</button></div></header>
     <main className="chat-layout">
-      <section className="stage" aria-label="Video conversation"><div className="stage-top"><a href="/dashboard.html" className="back-link">← Home</a><span className="state-pill" data-state={connection.state}><i/><span>{connection.text}</span></span></div><div className="video-grid"><div className="remote-video"><video ref={remoteVideoRef} autoPlay playsInline/><div className="video-placeholder" hidden={remoteReady}><span className="placeholder-mark">✳</span><strong>YOUR NEXT<br/>HELLO IS OUT THERE.</strong><span>Start matching to meet another student.</span></div>{peerName && <span className="video-name">{peerName}</span>}</div><div className="local-video"><video ref={localVideoRef} autoPlay muted playsInline/><span>YOU</span></div></div>
-        <div className="call-controls"><button className="control-button" type="button" disabled={!mediaReady} onClick={() => toggleTrack('video')}>{cameraOn ? 'Camera on' : 'Camera off'}</button><button className="control-button" type="button" disabled={!mediaReady} onClick={() => toggleTrack('audio')}>{micOn ? 'Mic on' : 'Mic muted'}</button><button className="primary-button" type="button" disabled={busy || connection.state === 'connected'} onClick={() => void startMatch()}>Find a student ↗</button><button className="control-button" type="button" disabled={!connected} onClick={nextMatch}>Next student ↗</button><button className="leave-button" type="button" disabled={!connected} onClick={leaveMatch}>Leave</button></div><p className="secure-note">Camera and microphone work on localhost or a secure HTTPS connection. Your university email stays private.</p>
+      <section className="stage" aria-label="Video conversation"><div className="stage-top"><a href="/dashboard.html" className="back-link">← Home</a><span className="state-pill" data-state={connection.state}><i/><span>{connection.text}</span></span></div><div className="video-grid"><div className="remote-video"><video ref={remoteVideoRef} autoPlay playsInline/><div className="video-placeholder" hidden={remoteReady}><span className="placeholder-mark">✳</span><strong>{connection.state === 'connected' ? `${peerName || 'YOUR STUDENT'} IS HERE.` : <>YOUR NEXT<br/>HELLO IS OUT THERE.</>}</strong><span>{connection.state === 'connected' ? 'Your audio and text connection is active. Their camera is unavailable.' : 'Start matching to meet another student.'}</span></div>{peerName && <span className="video-name">{peerName}</span>}</div><div className="local-video"><video ref={localVideoRef} autoPlay muted playsInline/><span>YOU</span></div></div>
+        <div className="call-controls"><button className="control-button" type="button" disabled={!cameraAvailable} onClick={() => toggleTrack('video')}>{cameraAvailable ? (cameraOn ? 'Camera on' : 'Camera off') : 'Camera unavailable'}</button><button className="control-button" type="button" disabled={!microphoneAvailable} onClick={() => toggleTrack('audio')}>{microphoneAvailable ? (micOn ? 'Mic on' : 'Mic muted') : 'Mic unavailable'}</button><button className="primary-button" type="button" disabled={busy || connection.state === 'connected'} onClick={() => void startMatch()}>Find a student ↗</button><button className="control-button" type="button" disabled={!connected} onClick={nextMatch}>Next student ↗</button><button className="leave-button" type="button" disabled={!connected} onClick={leaveMatch}>Leave</button></div><p className="secure-note">If the camera is busy in another tab, UniChat will continue with audio/text where available. Camera and microphone need localhost or HTTPS.</p>
       </section>
       <aside className="conversation" aria-label="Conversation"><div className="conversation-heading"><div><p className="eyebrow">SAY HELLO</p><h1>THE CHAT.</h1></div><span className="chat-spark">✳</span></div><div ref={messageListRef} className="messages" aria-live="polite">{messages.length ? messages.map((item, index) => <article className={`message${item.senderId === currentUserIdRef.current ? ' mine' : ''}`} key={`${item.id || item.createdAt}-${index}`}><span className="message-author">{item.senderName || 'Student'}</span>{item.type === 'text' ? <span>{item.text || ''}</span> : item.attachment && <Attachment attachment={item.attachment}/>}<time className="message-time" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time></article>) : <div className="empty-chat">Messages with your new connection will show up here.</div>}</div>{preview && <div className="attachment-preview">{preview}</div>}<form className="message-form" onSubmit={sendMessage}><input maxLength={2000} placeholder="Write a message…" autoComplete="off" disabled={!connected} aria-label="Message" value={messageText} onChange={(event) => setMessageText(event.target.value)}/><button type="submit" disabled={!connected || !messageText.trim()} aria-label="Send message">↗</button></form><div className="share-row"><label htmlFor="file-input" className="share-button" aria-disabled={!connected || uploading}>＋ Share a file <small>10 MB max</small></label><input id="file-input" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain" disabled={!connected || uploading} onChange={uploadFile}/><span>JPG, PNG, GIF, WEBP, PDF, TXT</span>{selectedFile && <span>{selectedFile.name}</span>}</div></aside>
     </main>

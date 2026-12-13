@@ -1,0 +1,27 @@
+html body .wordmark,
+html body .spaces-wordmark,
+html body .auth-wordmark,
+html body .mock-brand,
+html body .auth-footer > span:first-child {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+html body .wordmark span,
+html body .spaces-wordmark span,
+html body .auth-wordmark span,
+html body .mock-brand span,
+html body .auth-footer > span:first-child span {
+  color: #f45116;
+}
+
+html body .wordmark i,
+html body .spaces-wordmark i,
+html body .auth-wordmark i {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: top;
+}

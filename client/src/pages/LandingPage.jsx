@@ -28,31 +28,42 @@ export default function LandingPage() {
       <Link className="wordmark" to="/" aria-label="UniChat home">UNI<span>CHAT</span><i>®</i></Link>
       <button className="menu-toggle" aria-expanded={menuOpen} aria-controls="main-nav" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} onClick={() => setMenuOpen((open) => !open)}><span/><span/></button>
       <nav id="main-nav" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-        <a href="#random-chat" onClick={() => setMenuOpen(false)}>Random chat <span>↓</span></a>
-        <a href="#community" onClick={() => setMenuOpen(false)}>Community <span>↓</span></a>
-        <Link className="button button-small" to="/auth.html">Join now <span>↗</span></Link>
+        <a className="nav-current" href="#top" onClick={() => setMenuOpen(false)}>Home</a>
+        <a href="#how-it-works" onClick={() => setMenuOpen(false)}>Features</a>
+        <a href="#community" onClick={() => setMenuOpen(false)}>Community</a>
+        <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
       </nav>
+      <div className="header-actions">
+        <Link className="button button-small button-header" to="/auth.html">Get started <span>↗</span></Link>
+      </div>
     </header>
 
     <main id="top">
       <section className="hero section-shell">
         <div className="hero-copy">
           <p className="eyebrow reveal">A little closer to campus <span className="eyebrow-dot"/></p>
-          <h1 className="hero-title"><span className="line"><span>YOUR CAMPUS.</span></span><span className="line"><span>YOUR <em>PEOPLE.</em></span></span><span className="line"><span>YOUR CONVERSATIONS.</span></span></h1>
-          <p className="hero-description reveal">Meet someone new between lectures. Find your people in the campus conversation. UniChat is where student life gets a little more connected.</p>
+          <h1 className="hero-title"><span className="line"><span>CONNECT.</span></span><span className="line"><span>CHAT.</span></span><span className="line"><span><em>BELONG.</em></span></span></h1>
+          <p className="hero-description reveal">Meet, chat, and be part of your university community. UniChat brings students together — from random conversations to campus-wide discussions and live audio rooms.</p>
           <div className="hero-actions reveal"><Link className="button" to="/auth.html">Join the conversation <span>↗</span></Link><a className="text-link" href="#how-it-works">Get the feel <span>↓</span></a></div>
           <div className="hero-proof reveal"><div className="avatar-stack" aria-hidden="true"><b>U</b><b>C</b><b>+</b></div><span>Made for campus life.<br/><strong>Better together.</strong></span></div>
         </div>
-        <div className="hero-art reveal" aria-label="Illustration of students connecting over video chat" role="img">
-          <div className="art-sun"/><div className="art-sticker sticker-spark" aria-hidden="true">✳</div>
-          <img src="/images/unichat-students.webp" alt="Two university students having a friendly video conversation"/>
-          <div className="art-caption"><span className="caption-dot"/> A new face, one hello away</div>
-          <div className="art-sticker sticker-smile" aria-hidden="true">☺</div>
+        <div className="hero-art reveal">
+          <span className="hero-sunburst" aria-hidden="true">✳</span>
+          <span className="hero-cloud" aria-hidden="true"/>
+          <img className="hero-illustration" src="/images/unichat-students.webp" alt="A student smiling and waving during a video chat, with a laptop and campus books"/>
+          <div className="hero-profile hero-profile-one" aria-hidden="true"><span>A</span><i/></div>
+          <div className="hero-profile hero-profile-two" aria-hidden="true"><span>S</span><i/></div>
+          <div className="hero-video-widget" aria-hidden="true"><div className="widget-dots"><i/><i/><i/></div><div className="widget-people"><span>U</span><span>C</span></div><div className="widget-controls"><i>◖</i><i>▣</i><b>●</b></div></div>
+          <div className="hero-random-widget" aria-hidden="true"><span className="random-icon">↗</span><div><strong>Random Chat</strong><small><i/> You’re now chatting!</small></div><p>Which dept? •••</p><span className="random-reply">CSE ‘27! You?</span></div>
+          <div className="hero-live-widget" aria-hidden="true"><div className="live-wave"><i/><i/><i/><i/><i/></div><div><strong>Live Room <b/></strong><span>♧ &nbsp;24 listening</span></div><div className="live-listeners"><i>U</i><i>C</i><i>A</i><b>+21</b></div></div>
+          <div className="hero-chat-bubble" aria-hidden="true">•••</div>
+          <div className="hero-feed-widget" aria-hidden="true"><span className="feed-widget-icon">▣</span><div><strong>Campus Feed ↗</strong><span>New discussion: Best places to study on campus?</span></div></div>
+          <span className="hero-scribble" aria-hidden="true">〰</span>
         </div>
         <a className="scroll-cue" href="#how-it-works" aria-label="Scroll to explore">SCROLL A LITTLE <span>↓</span></a>
       </section>
 
-      <section className="ticker" aria-label="UniChat highlights"><div className="ticker-track" aria-hidden="true"><span>YOUR CAMPUS, CONNECTED</span><b>✳</b><span>MEET SOMEONE NEW</span><b>✳</b><span>GOOD CONVERSATIONS LIVE HERE</span><b>✳</b><span>YOUR CAMPUS, CONNECTED</span><b>✳</b><span>MEET SOMEONE NEW</span><b>✳</b><span>GOOD CONVERSATIONS LIVE HERE</span></div></section>
+      <section className="ticker" aria-label="UniChat highlights"><div className="ticker-track" aria-hidden="true"><span>GOOD CONVERSATIONS LIVE HERE</span><b>✳</b><span>YOUR CAMPUS, CONNECTED</span><b>✳</b><span>MEET SOMEONE NEW</span><b>✳</b><span>GOOD CONVERSATIONS LIVE HERE</span><b>✳</b><span>YOUR CAMPUS, CONNECTED</span><b>✳</b><span>MEET SOMEONE NEW</span><b>✳</b></div></section>
 
       <section className="intro section-shell" id="how-it-works"><div className="section-kicker reveal"><span>01 / THE GOOD STUFF</span><span className="kicker-line"/><span>MADE FOR STUDENTS</span></div><div className="intro-grid"><h2 className="display-heading reveal">CAMPUS IS<br/>BETTER <em>TOGETHER.</em></h2><p className="intro-copy reveal">UniChat keeps it simple: say hi to another student, or jump into the conversation happening across your university. No endless setup. Just people, ideas, and a reason to stay a little longer.</p></div></section>
 
@@ -64,6 +75,6 @@ export default function LandingPage() {
 
       <section className="final-cta"><div className="cta-inner section-shell"><div className="cta-star" aria-hidden="true">✳</div><p className="eyebrow reveal">YOUR CAMPUS IS RIGHT HERE</p><h2 className="display-heading reveal">COME SAY<br/><em>HEY.</em></h2><p className="reveal">Your next good conversation could start with one little click.</p><Link className="button reveal" to="/auth.html">Join UniChat <span>↗</span></Link><span className="cta-smiley" aria-hidden="true">☺</span></div></section>
     </main>
-    <footer className="site-footer"><Link className="wordmark" to="/">UNI<span>CHAT</span><i>®</i></Link><p>Your campus. Your people. Your conversations.</p><div><a href="#random-chat">Random chat ↑</a><a href="#community">Community ↑</a></div><small>© 2026 UNICHAT · MADE FOR CAMPUS LIFE</small></footer>
+    <footer className="site-footer" id="about"><Link className="wordmark" to="/">UNI<span>CHAT</span><i>®</i></Link><p>Your campus. Your people. Your conversations.</p><div><a href="#random-chat">Random chat ↑</a><a href="#community">Community ↑</a></div><small>© 2026 UNICHAT · MADE FOR CAMPUS LIFE</small></footer>
   </div>;
 }

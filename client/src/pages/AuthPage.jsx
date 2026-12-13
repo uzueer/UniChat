@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import Link from '../components/RouteLink.jsx';
 import '../styles/auth.css';
+import '../styles/google-auth.css';
 
 const tokenKey = 'unichat_access_token';
 const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
-export default function AuthPage() {
-  const [view, setView] = useState('login');
+function AuthContent({ googleReady }) {
   const [message, setMessage] = useState('');
   const [messageKind, setMessageKind] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
-  const [verifyEmail, setVerifyEmail] = useState('');
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const showMessage = (text, kind = '') => { setMessage(text); setMessageKind(kind); };
   const request = async (path, options = {}) => {
-    const response = await fetch(`${apiBase}${path}`, {
-      ...options,
-      headers: { 'Content-Type': 'application/json', ...options.headers },
-    });
+    let response;
+    try {
+      response = await fetch(`${apiBase}${path}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...options.headers },
+      });
+    } catch {
+      throw new Error(`Cannot reach the UniChat API at ${apiBase || window.location.origin}. Start the backend and check its CORS settings.`);
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Something went wrong. Please try again.');
     return payload;
@@ -32,42 +36,23 @@ export default function AuthPage() {
       .catch(() => localStorage.removeItem(tokenKey));
   }, []);
 
-  const submitLogin = async (event) => {
-    event.preventDefault(); showMessage('Checking your details…');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+  const handleGoogleSuccess = async ({ credential }) => {
+    if (!credential) {
+      setMessageKind('error');
+      setMessage('Google did not return a sign-in credential. Please try again.');
+      return;
+    }
+    setLoading(true); setMessage('Verifying your Google account…'); setMessageKind('');
     try {
-      const result = await request('/auth/login', { method: 'POST', body: JSON.stringify(data) });
+      const result = await request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) });
       await request('/auth/me', { headers: { Authorization: `Bearer ${result.token}` } });
       localStorage.setItem(tokenKey, result.token);
+      setMessageKind('success'); setMessage('Signed in. Taking you to UniChat…');
       window.location.replace('/dashboard.html');
-    } catch (error) { showMessage(error.message, 'error'); }
+    } catch (error) {
+      setMessageKind('error'); setMessage(error.message || 'Google sign-in failed. Please try again.');
+    } finally { setLoading(false); }
   };
-
-  const submitRegister = async (event) => {
-    event.preventDefault(); showMessage('Creating your account…'); setVerificationCode('');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    try {
-      const result = await request('/auth/register', { method: 'POST', body: JSON.stringify(data) });
-      setVerifyEmail(data.email); setLoginEmail(data.email); setView('verify');
-      if (result.deliveryMode === 'development' && result.verificationCode) {
-        setVerificationCode(result.verificationCode);
-        showMessage('Local development only: no email was sent. Use this verification code:', 'success');
-      } else showMessage(result.message || 'Registration started. Check your university inbox.');
-    } catch (error) { showMessage(error.message, 'error'); }
-  };
-
-  const submitVerify = async (event) => {
-    event.preventDefault(); showMessage('Verifying your email…');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    try {
-      const result = await request('/auth/verify-email', { method: 'POST', body: JSON.stringify(data) });
-      setView('login'); setLoginEmail(data.email); showMessage(result.message, 'success');
-    } catch (error) { showMessage(error.message, 'error'); }
-  };
-
-  const copy = view === 'register' ? 'Use your university email to get started.' : view === 'verify' ? 'Enter the six-digit code to verify your university email.' : 'Sign in with your verified university email.';
-  const heading = view === 'register' ? <>MAKE IT<br/>OFFICIAL.</> : view === 'verify' ? <>CHECK YOUR<br/>INBOX.</> : <>WELCOME<br/>BACK.</>;
-  const kicker = view === 'verify' ? 'ONE QUICK CHECK' : 'CAMPUS ACCESS';
 
   return <div className="auth-page">
     <header className="auth-header"><Link className="auth-wordmark" to="/">UNI<span>CHAT</span><i>®</i></Link><Link className="back-link" to="/">Back to the good stuff <span>↗</span></Link></header>
@@ -79,27 +64,25 @@ export default function AuthPage() {
         <div className="story-art"><img src="/images/unichat-students.webp" alt="Students connecting over a video call"/><span className="story-badge">✳<small>MADE FOR<br/>CAMPUS LIFE</small></span></div>
       </section>
       <section className="auth-card" aria-labelledby="form-title"><div className="auth-sticker" aria-hidden="true">☺</div>
-        <div className="form-heading"><p className="form-kicker">{kicker} <span>✳</span></p><h2 id="form-title">{heading}</h2><p className="form-copy">{copy}</p></div>
-        {view === 'login' && <form onSubmit={submitLogin}>
-          <label htmlFor="login-email">University email</label><input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@your-university.edu" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} required/>
-          <label htmlFor="login-password">Password</label><input id="login-password" name="password" type="password" autoComplete="current-password" placeholder="Your password" required/>
-          <button className="auth-button" type="submit">Log in <span>↗</span></button><p className="mode-switch">New around here? <button type="button" onClick={() => { setView('register'); showMessage(''); }}>Create an account</button></p>
-        </form>}
-        {view === 'register' && <form onSubmit={submitRegister}>
-          <label htmlFor="register-name">Display name</label><input id="register-name" name="displayName" type="text" autoComplete="nickname" minLength="2" maxLength="40" placeholder="What should we call you?" required/>
-          <label htmlFor="register-email">University email</label><input id="register-email" name="email" type="email" autoComplete="email" placeholder="you@your-university.edu" required/>
-          <label htmlFor="register-password">Password <span>12 characters minimum</span></label><input id="register-password" name="password" type="password" autoComplete="new-password" minLength="12" maxLength="72" placeholder="Make it a good one" required/>
-          <button className="auth-button" type="submit">Create account <span>↗</span></button><p className="mode-switch">Already with us? <button type="button" onClick={() => { setView('login'); showMessage(''); }}>Log in</button></p>
-        </form>}
-        {view === 'verify' && <form onSubmit={submitVerify}>
-          <label htmlFor="verify-email">University email</label><input id="verify-email" name="email" type="email" autoComplete="email" value={verifyEmail} onChange={(event) => setVerifyEmail(event.target.value)} required/>
-          <label htmlFor="verify-code">Six-digit verification code</label><input id="verify-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" placeholder="000000" required/>
-          <button className="auth-button" type="submit">Verify email <span>↗</span></button><p className="mode-switch">Already verified? <button type="button" onClick={() => { setView('login'); showMessage(''); }}>Log in</button></p>
-        </form>}
-        {message && <p className="auth-message" data-kind={messageKind} role="status" aria-live="polite">{message}{verificationCode && <span className="dev-code">{verificationCode}</span>}</p>}
-        <small className="privacy-note">Your university email stays private. It won’t appear on your public profile.</small>
+        <div className="form-heading"><p className="form-kicker">GOOGLE ACCESS <span>✳</span></p><h2 id="form-title">WELCOME<br/>TO UniChat.</h2><p className="form-copy">Use one Google account to join your campus community and pick up where you left off.</p></div>
+        <div className={`google-login ${loading ? 'is-loading' : ''}`}>
+          {googleReady
+            ? <GoogleLogin onSuccess={handleGoogleSuccess} onError={() => { setMessageKind('error'); setMessage('Google sign-in was canceled or could not be opened. Please try again.'); }} text="continue_with" shape="rectangular" theme="outline" size="large" width="400" />
+            : <button className="google-unconfigured" type="button" disabled>Continue with Google</button>}
+        </div>
+        {!googleReady && <p className="auth-message" data-kind="error" role="status">Google sign-in needs a client ID in the frontend and backend environment files.</p>}
+        {loading && <p className="auth-progress" role="status">Securely checking your Google account…</p>}
+        {message && !loading && <p className="auth-message" data-kind={messageKind} role="status" aria-live="polite">{message}</p>}
+        <p className="google-note">New and returning users use the same secure sign-in.</p>
+        <small className="privacy-note">UniChat receives your verified email, name, and profile picture. Your Google password is never shared with UniChat.</small>
       </section>
     </main>
     <footer className="auth-footer"><span>UNI<span>CHAT</span></span><span>YOUR CAMPUS. YOUR PEOPLE. YOUR CONVERSATIONS.</span><Link to="/">HOME ↗</Link></footer>
   </div>;
+}
+
+export default function AuthPage() {
+  return googleClientId
+    ? <GoogleOAuthProvider clientId={googleClientId}><AuthContent googleReady/></GoogleOAuthProvider>
+    : <AuthContent googleReady={false}/>;
 }

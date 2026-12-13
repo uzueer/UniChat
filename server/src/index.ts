@@ -9,6 +9,7 @@ import { authRouter } from './authRoutes';
 import { createRandomChatRouter, endStaleRandomChatSessions, installRandomChat } from './randomChat';
 import { communityRouter, initializeCommunityModels, installCommunitySockets } from './community';
 import { endStaleSpaces, initializeSpaceModels, installSpaceSockets, spacesRouter } from './spaces';
+import { installPresenceSockets } from './presence';
 
 const app = express();
 const httpServer = createServer(app);
@@ -43,6 +44,7 @@ io.use((socket, next) => {
 installRandomChat(io);
 installCommunitySockets(io);
 installSpaceSockets(io);
+installPresenceSockets(io);
 
 app.use('/auth', authRouter);
 app.use('/chat', createRandomChatRouter());
@@ -100,8 +102,34 @@ async function start(): Promise<void> {
   });
 }
 
-void start().catch(async () => {
-  console.error('Could not configure or start the backend. Check MONGODB_URI, JWT_SECRET, UNIVERSITY_EMAIL_DOMAINS, and Atlas network access.');
+function safeStartupError(error: unknown): string {
+  const failure = typeof error === 'object' && error !== null ? error as any : {};
+  if (failure.name === 'MongooseServerSelectionError') {
+    const codes = new Set<string>();
+    for (const server of failure.reason?.servers?.values?.() ?? []) {
+      let cause = server?.error;
+      for (let depth = 0; cause && depth < 4; depth += 1, cause = cause.cause) {
+        if (typeof cause.code === 'string' && /^[A-Z0-9_]+$/.test(cause.code)) codes.add(cause.code);
+      }
+    }
+    if (codes.has('ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR')) {
+      return 'MongoDB TLS handshake failed. Check that the Atlas cluster is active, your current IP is on its access list, and your network allows outbound TLS on port 27017.';
+    }
+    if (codes.size) return `MongoDB nodes could not be reached (${[...codes].join(', ')}). Check Atlas network access and cluster status.`;
+    return 'MongoDB nodes could not be reached. Check Atlas network access and cluster status.';
+  }
+  if (typeof failure.message === 'string' && failure.message.includes('JWT_SECRET')) {
+    return 'JWT_SECRET is missing or invalid. Set a random secret of at least 32 characters in server/.env.';
+  }
+  if (typeof failure.message === 'string' && failure.message.includes('MONGODB_URI')) {
+    return 'MONGODB_URI is missing or invalid. Set a mongodb+srv URI selecting the unichat database in server/.env.';
+  }
+  return 'Could not start the backend. Check server configuration and database connectivity.';
+}
+
+void start().catch(async (error) => {
+  // Keep connection strings and credentials out of startup logs.
+  console.error(safeStartupError(error));
   await disconnectDatabase();
   process.exitCode = 1;
 });
