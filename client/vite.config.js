@@ -8,6 +8,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         auth: resolve(__dirname, 'auth.html'),
         randomChat: resolve(__dirname, 'random-chat.html'),
+        community: resolve(__dirname, 'community.html'),
       },
     },
   },

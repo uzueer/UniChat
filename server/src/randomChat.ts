@@ -36,7 +36,7 @@ function isObjectId(value: unknown): value is string {
 function sessionForSocket(socket: Socket, sessionId?: unknown): string | null {
   const userId = socket.data.userId as string;
   const active = presence.get(userId);
-  if (!active?.sessionId || (sessionId !== undefined && sessionId !== active.sessionId)) return null;
+  if (!active?.sessionId || active.socketId !== socket.id || (sessionId !== undefined && sessionId !== active.sessionId)) return null;
   return active.sessionId;
 }
 
@@ -74,6 +74,10 @@ async function joinQueue(io: Server, socket: Socket): Promise<void> {
   if (own?.sessionId) {
     socket.emit('match:error', { message: 'Leave your current conversation before matching again.' });
     return;
+  }
+  if (own && own.socketId !== socket.id && waiting.has(userId)) {
+    waiting.delete(userId);
+    io.to(own.socketId).emit('match:cancelled', { message: 'Matching moved to another open tab.' });
   }
   for (const [queuedUserId, queuedSocketId] of waiting) {
     if (queuedUserId === userId || queuedSocketId === socket.id) waiting.delete(queuedUserId);
@@ -258,17 +262,15 @@ export function installRandomChat(io: Server): void {
   io.on('connection', (socket) => {
     const userId = String(socket.data.userId);
     const current = presence.get(userId);
-    if (current) {
-      socket.emit('match:error', { message: 'This account already has an open UniChat tab.' });
-      socket.disconnect(true);
-      return;
-    }
-    waiting.delete(userId);
-    presence.set(userId, { socketId: socket.id });
+    if (current?.sessionId) socket.emit('match:status', { status: 'already-in-chat' });
 
     socket.on('match:join', () => { void joinQueue(io, socket).catch(() => socket.emit('match:error', { message: 'Could not start matching. Please try again.' })); });
     socket.on('match:leave', async () => {
       try {
+        if (presence.get(userId)?.socketId !== socket.id) {
+          socket.emit('match:status', { status: 'idle' });
+          return;
+        }
         waiting.delete(userId);
         await finishSession(io, userId, 'left');
         socket.emit('match:status', { status: 'idle' });
@@ -278,6 +280,10 @@ export function installRandomChat(io: Server): void {
     });
     socket.on('match:next', async () => {
       try {
+        if (presence.get(userId)?.socketId !== socket.id) {
+          socket.emit('match:error', { message: 'This tab does not own the active conversation.' });
+          return;
+        }
         waiting.delete(userId);
         await finishSession(io, userId, 'next');
         await joinQueue(io, socket);

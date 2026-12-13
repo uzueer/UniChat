@@ -366,3 +366,22 @@ by Git); downloads require a valid login and membership in that
 conversation. Local file storage is intended for development and will not
 be shared between backend instances or survive a clean deployment without
 a persistent disk.
+
+## University community feed (Stage 5)
+
+After signing in, open `http://localhost:5173/community.html`. The feed
+supports campus-wide text posts, replies, likes/unlikes, pagination, and
+live Socket.IO updates. The API is protected by the same verified-account
+JWT used for random chat:
+
+- `GET /community/posts?page=1&limit=20`
+- `POST /community/posts` with `{ "content": "..." }`
+- `PUT` or `DELETE /community/posts/:postId/like`
+- `GET /community/posts/:postId/replies?page=1&limit=20`
+- `POST /community/posts/:postId/replies` with `{ "content": "..." }`
+
+Post and reply text is plain text and rendered as text in the browser.
+Public author data contains display name and optional avatar only; email
+addresses are not included. Post and reply creation are rate limited per
+authenticated account. Realtime events use `community:post-created`,
+`community:reply-created`, and `community:reaction-updated`.
