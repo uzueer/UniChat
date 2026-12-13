@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 
-const uploadRoot = path.resolve(__dirname, '../uploads');
+const uploadRoot = path.resolve(process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads'));
 const acceptedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 

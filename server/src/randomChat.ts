@@ -13,7 +13,7 @@ import { Attachment } from './models/Attachment';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 2000;
-const uploadDirectory = path.resolve(__dirname, '../uploads');
+const uploadDirectory = path.resolve(process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads'));
 const formats: Record<string, { mime: string; extensions: string[]; signature: (b: Buffer) => boolean }> = {
   jpg: { mime: 'image/jpeg', extensions: ['.jpg', '.jpeg'], signature: (b) => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   png: { mime: 'image/png', extensions: ['.png'], signature: (b) => Array.from(b.subarray(0, 8)).join(',') === '137,80,78,71,13,10,26,10' },

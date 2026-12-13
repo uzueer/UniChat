@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Avatar } from './Avatar.jsx';
+import { apiUrl } from '../config/api.js';
 
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 
 async function directoryApi(path, options = {}) {
-  const response = await fetch(`${apiBase}${path}`, { ...options, headers: { Authorization: `Bearer ${localStorage.getItem(tokenKey)}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+  const response = await fetch(apiUrl(path), { ...options, headers: { Authorization: `Bearer ${localStorage.getItem(tokenKey)}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || 'Could not load students.');
   return payload;

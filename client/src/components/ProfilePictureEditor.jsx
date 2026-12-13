@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from './Avatar.jsx';
 import { uploadFormData } from './upload.js';
+import { apiUrl } from '../config/api.js';
 import './profile-picture.css';
 
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 const tokenKey = 'unichat_access_token';
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -89,7 +89,7 @@ export default function ProfilePictureEditor({ user, onClose, onUpdated }) {
     setBusy(true); setError('');
     try {
       const token = localStorage.getItem(tokenKey);
-      const response = await fetch(`${apiBase}/auth/me/profile-picture`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(apiUrl('/auth/me/profile-picture'), { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Profile picture could not be removed.');
       onUpdated(result.user); onClose();

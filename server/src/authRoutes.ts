@@ -7,6 +7,7 @@ import { DomainCommunity } from './models/DomainCommunity';
 import { broadcastProfilePicture } from './presence';
 import { imageStorageKey, imageUpload, isValidImageFile, removeImageFile, removeUploadedImage, resolveImagePath } from './imageStorage';
 import { assignVerifiedUserToDomainCommunity, ensureDomainCommunity, emailDomain } from './domainCommunities';
+import { getIceServers } from './iceServers';
 import { Server } from 'socket.io';
 import { getPublicUser, requireAuth, signAccessToken } from './auth';
 
@@ -132,6 +133,10 @@ authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
   }
   res.json({ user });
 }));
+
+authRouter.get('/ice-servers', requireAuth, (req, res) => {
+  res.json(getIceServers(req.userId!));
+});
 
 authRouter.post('/logout', requireAuth, (_req, res) => {
   res.json({ message: 'Logged out. Remove the access token from this browser.' });

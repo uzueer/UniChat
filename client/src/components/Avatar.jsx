@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { apiUrl } from '../config/api.js';
 
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 const privateImage = (src) => typeof src === 'string' && (src.startsWith('/auth/profile-picture/') || /^\/community\/posts\/[^/]+\/image$/.test(src));
 const initials = (name) => name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'U';
 
@@ -15,7 +15,7 @@ function useImageSource(src) {
     setSource('');
     const token = localStorage.getItem(tokenKey);
     if (!token) return undefined;
-    fetch(`${apiBase}${src}`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(apiUrl(src), { headers: { Authorization: `Bearer ${token}` } })
       .then((response) => { if (!response.ok) throw new Error('Image unavailable'); return response.blob(); })
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob);

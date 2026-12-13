@@ -94,7 +94,7 @@ async function start(): Promise<void> {
   await endStaleSpaces();
   await new Promise<void>((resolve, reject) => {
     httpServer.once('error', reject);
-    httpServer.listen(port, () => {
+      httpServer.listen(port, '0.0.0.0', () => {
       httpServer.off('error', reject);
       console.log(`UniChat API and Socket.IO listening on port ${port}.`);
       resolve();

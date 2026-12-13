@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
+import { fallbackIceServers, loadIceServers } from '../config/iceServers.js';
 import '../styles/random-chat.css';
 
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 
 async function api(path, token, options = {}) {
-  const response = await fetch(`${apiBase}${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, ...options.headers } });
+  const response = await fetch(apiUrl(path), { ...options, headers: { Authorization: `Bearer ${token}`, ...options.headers } });
   const body = await response.json().catch(() => ({}));
   if (response.status === 401) { localStorage.removeItem(tokenKey); window.location.replace('/auth.html'); }
   if (!response.ok) throw new Error(body.error || 'Request failed.');
@@ -33,6 +34,7 @@ export default function RandomChatPage() {
   const messagesRef = useRef(messages);
   const socketRef = useRef(null);
   const peerRef = useRef(null);
+  const iceServersRef = useRef(fallbackIceServers);
   const localStreamRef = useRef(null);
   const activeSessionRef = useRef(null);
   const currentUserIdRef = useRef(null);
@@ -118,10 +120,7 @@ export default function RandomChatPage() {
   }, [flushCandidates]);
   const buildPeer = useCallback((sessionId, initiator) => {
     cleanupPeer();
-    const peer = new RTCPeerConnection({ iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    ] });
+    const peer = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peerRef.current = peer;
     const localTracks = localStreamRef.current?.getTracks() ?? [];
     localTracks.forEach((track) => peer.addTrack(track, localStreamRef.current));
@@ -155,7 +154,7 @@ export default function RandomChatPage() {
   const resolveAttachment = async (item) => {
     if (!item.attachment) return item;
     try {
-      const response = await fetch(`${apiBase}${item.attachment.url}`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(apiUrl(item.attachment.url), { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error('This shared file is no longer available.');
       return { ...item, attachment: { ...item.attachment, blobUrl: URL.createObjectURL(await response.blob()) } };
     } catch (error) { notify(error.message, 'error'); return item; }
@@ -167,7 +166,7 @@ export default function RandomChatPage() {
   const loadHistory = useCallback(async (sessionId) => {
     setMessages([]);
     try {
-      const response = await fetch(`${apiBase}/chat/sessions/${sessionId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(apiUrl(`/chat/sessions/${sessionId}/messages`), { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) return;
       const data = await response.json();
       const history = await Promise.all(data.messages.map(resolveAttachment));
@@ -186,10 +185,14 @@ export default function RandomChatPage() {
   useEffect(() => {
     if (!token) { window.location.replace('/auth.html'); return undefined; }
     let mounted = true;
-    api('/auth/me', token).then((profile) => {
+    Promise.all([
+      api('/auth/me', token),
+      loadIceServers(token).catch(() => fallbackIceServers),
+    ]).then(([profile, iceServers]) => {
       if (!mounted) return;
+      iceServersRef.current = iceServers;
       currentUserIdRef.current = profile.user.id;
-      const socket = io(apiBase || '/', { auth: { token } }); socketRef.current = socket;
+      const socket = io(API_BASE_URL || '/', { auth: { token } }); socketRef.current = socket;
       socket.on('connect', () => setBusy(false));
       socket.on('disconnect', () => { resetToIdle('Connection lost · reconnecting'); setBusy(true); });
       socket.on('connect_error', (error) => { setBusy(true); setState('error', 'Connection unavailable'); notify(error.message, 'error'); });

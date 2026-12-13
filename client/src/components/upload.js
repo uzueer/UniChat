@@ -1,10 +1,11 @@
+import { apiUrl } from '../config/api.js';
+
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 
 export function uploadFormData(path, formData, onProgress, method = 'POST') {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open(method, `${apiBase}${path}`);
+    xhr.open(method, apiUrl(path));
     const token = localStorage.getItem(tokenKey);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100)); };

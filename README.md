@@ -43,7 +43,7 @@ server/src/
 
 Requirements: Node.js 20.19+ and npm 10+. Configure Atlas first: create a database user, allow the development machine's IP in the Atlas network access list, and use a connection URI selecting the `unichat` database.
 
-1. Copy `server/.env.example` to `server/.env` and set a private Atlas URI, a random JWT secret, and your Google OAuth Web client ID. Copy `client/.env.example` to `client/.env.local` and set the same Google Web client ID as `VITE_GOOGLE_CLIENT_ID`. Keep both local files out of Git.
+1. Copy `server/.env.example` to `server/.env` and set a private Atlas URI selecting `unichat`, a random JWT secret, and your Google OAuth Web client ID. Copy `client/.env.example` to `client/.env.local`; keep `VITE_API_URL=http://localhost:8000` and set the same Google Web client ID as `VITE_GOOGLE_CLIENT_ID`. Keep both local files out of Git.
 2. Start the backend:
 
    ```bash
@@ -61,7 +61,7 @@ Requirements: Node.js 20.19+ and npm 10+. Configure Atlas first: create a databa
    npm run dev
    ```
 
-Open the Vite URL (normally `http://localhost:5173`) and choose **Continue with Google**. Create a Google OAuth 2.0 Web application client in Google Cloud Console and add the local frontend origin (`http://localhost:5173`) and deployed origin to its authorized JavaScript origins. The frontend sends Google's ID token to the backend; the backend verifies its signature, issuer, audience and expiry, and requires Google's verified-email claim before creating or signing in an account. UniChat then issues its own eight-hour JWT. New users automatically join the community for their exact email domain. The backend loads `server/.env`, validates the Atlas URI/database name, connects before listening, and serves the health endpoint at `http://localhost:8000/health`.
+Open the Vite URL (normally `http://localhost:5173`) and choose **Continue with Google**. Create a Google OAuth 2.0 Web application client in Google Cloud Console and add the local frontend origin (`http://localhost:5173`) and deployed origin to its authorized JavaScript origins. The frontend sends Google's ID token to the backend; the backend verifies its signature, issuer, audience and expiry, and requires Google's verified-email claim before creating or signing in an account. UniChat then issues its own eight-hour JWT. A verified Google email does not verify university affiliation. New users automatically join the community for their exact email domain. The backend loads `server/.env`, validates the Atlas URI/database name, connects before listening, and serves the health endpoint at `http://localhost:8000/health`.
 
 To confirm Atlas connectivity, the health endpoint should return HTTP 200 and `{"status":"ok","database":"connected"}`. If port 8000 is already occupied by an older server process, stop that process from its owning terminal and restart the backend. A stale process may not contain the current API routes.
 
@@ -87,11 +87,16 @@ docker compose down
 | --- | --- | --- |
 | `PORT` | No | Backend HTTP and Socket.IO port; defaults to `8000`. |
 | `MONGODB_URI` | Yes | Atlas `mongodb+srv` URI with `/unichat` as the database path. |
-| `CORS_ORIGINS` | No | Comma-separated frontend origins; defaults to localhost ports 5173. |
+| `CORS_ORIGINS` | Production | Comma-separated exact frontend origins; defaults to localhost ports 5173. |
 | `JWT_SECRET` | Yes | Private random secret of at least 32 characters. |
 | `GOOGLE_CLIENT_ID` | Yes | Google OAuth Web application client ID used by the backend to verify ID tokens. |
-| `VITE_GOOGLE_CLIENT_ID` | Yes | Same Google OAuth Web client ID, exposed to the frontend for Google Identity Services. It is an identifier, not a client secret. |
+| `STUN_URLS` | No | Optional comma-separated STUN URL list; defaults to Google's public STUN server. |
+| `TURN_URLS` | Optional for media reliability | Comma-separated TURN/TURNS URLs for the configured TURN provider. |
+| `TURN_SHARED_SECRET` | Optional with `TURN_URLS` | Backend-only secret for Coturn REST-style, short-lived TURN credentials. Never expose it through a `VITE_` variable. |
+| `UPLOAD_DIR` | Optional | Root path for profile, Community, and chat uploads. Use a persistent mount in production if retaining local files. |
 | `NODE_ENV` | No | Set to `production` for production deployments. |
+| `VITE_API_URL` | Yes on Vercel | Absolute Render API URL, such as `https://unichat-api.onrender.com`; local development defaults to localhost. |
+| `VITE_GOOGLE_CLIENT_ID` | Yes | Same Google OAuth Web client ID, exposed to the frontend for Google Identity Services. It is an identifier, not a client secret. |
 
 Generate a JWT secret on your machine with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Do not paste it into chat or commit it. UniChat uses Google Identity Services; no Google client secret is needed for this ID-token flow.
 
@@ -119,6 +124,7 @@ All routes below require `Authorization: Bearer <access-token>` unless marked pu
 | --- | --- |
 | `GET /health` (public) | API and database connectivity. Returns 503 when MongoDB is disconnected. |
 | `POST /auth/google` (public) | Verify `{ "credential": "<Google ID token>" }`, create or find the Google account, assign a new user to its domain community, and return UniChat's JWT. |
+| `GET /auth/ice-servers` | Return STUN URLs and short-lived TURN credentials for the authenticated user when TURN is configured. |
 | `GET /auth/me` | Current public profile; email is omitted. |
 | `POST /auth/logout` | Acknowledge logout; the client removes its local token. |
 | `GET /chat/sessions/:sessionId/messages` | Load up to 100 messages for a session participant. |
@@ -164,6 +170,79 @@ The current built backend was exercised on port 8001 to leave an already-running
 
 The repository has build scripts but no dedicated `test` script. Both production builds were run: `npm --prefix server run build` and `npm --prefix client run build`.
 
+## Production deployment: Render and Vercel
+
+No external service is created or deployed by this repository configuration. Connect the existing GitHub repository and choose `unichat-development` in both dashboards.
+
+### Render backend
+
+Create a **Web Service** with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `server` |
+| Runtime | Node |
+| Node version | Package engine range `>=20.19.0 <23` |
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
+| Instances | One instance for the current in-memory matching and presence implementation |
+
+Add the backend variables below in Render's Environment settings. Render supplies `PORT`; the server binds to `0.0.0.0` and uses that port. Confirm `/health` returns HTTP 200 before testing sign-in. Render accepts WebSocket upgrades on the same public web-service port used by Express, including Socket.IO. WebSocket clients must reconnect after an instance restart. The app sends Bearer tokens in headers and does not use cookie-based auth, so CORS does not need cross-origin cookies. See [Render web services](https://render.com/docs/web-services) and [Render WebSockets](https://render.com/docs/websocket).
+
+For uploads, attach a Render persistent disk to the paid Web Service at mount path `/var/data`, then set `UPLOAD_DIR=/var/data/uploads`. Render's default filesystem is ephemeral; a persistent disk is available on paid web services, is attached to a single instance, and disables zero-downtime deploys. If using a Free service without a disk, profile images, Community images, and chat attachments can disappear on restart; use object storage such as Cloudinary instead. This checkout has no files under `server/uploads` to migrate; media stored on another host would need to be copied or reuploaded. See [Render persistent disks](https://render.com/docs/disks).
+
+In Atlas, add the Render service's outbound IP ranges from the Render service's **Connect → Outbound** panel to the Atlas project's IP Access List. Restrict access to those ranges; do not leave `0.0.0.0/0` enabled. If Render's shared ranges are not suitable, use dedicated outbound IPs. See [Render outbound IPs](https://render.com/docs/outbound-ip-addresses) and [Atlas IP Access Lists](https://www.mongodb.com/docs/atlas/security/ip-access-list/).
+
+### Vercel frontend
+
+Import the repository and configure:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `client` |
+| Framework Preset | Vite |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+
+The Vite build emits the existing `index.html`, `auth.html`, `dashboard.html`, `community.html`, `random-chat.html`, and `spaces.html` entry files. Those routes map to real static files, so a catch-all SPA rewrite is not required. Configure `VITE_API_URL` to the Render service's HTTPS origin and `VITE_GOOGLE_CLIENT_ID` to the same client ID used by the backend. Redeploy after changing Vite environment variables because they are embedded at build time. See [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite).
+
+### Environment variable checklist
+
+Set these on Render:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | Atlas SRV URI with `/unichat` before the query string; encode reserved password characters. |
+| `JWT_SECRET` | A new random secret of at least 32 characters. |
+| `GOOGLE_CLIENT_ID` | Google OAuth Web client ID. |
+| `CORS_ORIGINS` | Exact Vercel production origin(s), comma-separated; no trailing slash. |
+| `STUN_URLS` | Optional; defaults to `stun:stun.l.google.com:19302`. |
+| `TURN_URLS` | Optional TURN provider URLs. |
+| `TURN_SHARED_SECRET` | Optional provider shared secret; set with `TURN_URLS`, stored only on Render. |
+| `UPLOAD_DIR` | `/var/data/uploads` when using a disk mounted at `/var/data`. |
+
+Set these on Vercel for Production:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | Render backend HTTPS origin, such as `https://unichat-api.onrender.com`. |
+| `VITE_GOOGLE_CLIENT_ID` | Same public Google OAuth Web client ID as Render. |
+
+Render provides `PORT` automatically. `TURN_URLS`, `TURN_SHARED_SECRET`, and `UPLOAD_DIR` are optional depending on the chosen media provider and storage plan. Do not put backend secrets in Vercel `VITE_` variables.
+
+### Google OAuth production origin
+
+In Google Cloud Console, add the production Vercel hostname and any production custom domain under the OAuth Web client's **Authorized JavaScript origins**. Keep `http://localhost:5173` for local testing. Add preview origins only when intentionally testing previews; the exact frontend origin must also be present in Render's `CORS_ORIGINS`.
+
+### WebRTC and scaling limits
+
+Random Chat and Spaces use peer-to-peer WebRTC signaling over Socket.IO and default to STUN only. The old public OpenRelay credentials have been removed. When a TURN provider supporting Coturn REST authentication is configured, `/auth/ice-servers` returns an HMAC-SHA1 credential that expires after one hour; its shared secret stays on Render. Without a configured TURN service, some users behind restrictive NATs or firewalls will not connect reliably. Configure TURN/TURNS URLs and ports with a managed provider before relying on production video/audio. TURN is not a substitute for confirming camera/microphone access over HTTPS.
+
+The match queue, presence state, and live audio rooms are in process memory. Keep the Render service at one instance. Horizontal scaling requires shared queue/presence state and a Socket.IO adapter, plus room state coordination. Spaces are small audio mesh rooms and remain capped at six participants.
+
 ### Manual browser acceptance checklist
 
 Use two separate browser profiles with different verified accounts. Check actual media and presentation in a browser after allowing the local origin in the Codex browser settings:
@@ -179,8 +258,8 @@ Use two separate browser profiles with different verified accounts. Check actual
 
 - This is a local-first project; no deployment was performed as part of the development stages.
 - Random matching and presence use process memory. Multiple backend instances need shared coordination before they can safely serve matching.
-- Chat files are stored under `server/uploads/`. They are local development storage and need a persistent disk or object-storage adapter for deployment.
-- Random chat and Spaces use peer-to-peer WebRTC and the demo TURN credentials included in the client source. TURN availability and the shared relay are not production-grade; use private managed TURN credentials before public deployment.
+- Chat and image files are stored under `UPLOAD_DIR` (defaults to `server/uploads/`). Production requires a persistent disk or object-storage adapter.
+- Random Chat and Spaces use peer-to-peer WebRTC. Reliable media across restrictive networks requires a managed TURN provider.
 - If Random Chat cannot open the camera, it now tries microphone-only and keeps text matching available when media access fails. Two-way video still requires a usable camera on each participating device.
 - Spaces use audio-only mesh and are capped at six participants. This is for small conversations, not large events; a larger room needs an SFU, which is outside this local MVP.
 - Direct messages and notifications are not implemented.

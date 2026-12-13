@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import Link from '../components/RouteLink.jsx';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
 import '../styles/auth.css';
 import '../styles/google-auth.css';
 
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
 function AuthContent({ googleReady }) {
@@ -16,12 +16,12 @@ function AuthContent({ googleReady }) {
   const request = async (path, options = {}) => {
     let response;
     try {
-      response = await fetch(`${apiBase}${path}`, {
+      response = await fetch(apiUrl(path), {
         ...options,
         headers: { 'Content-Type': 'application/json', ...options.headers },
       });
     } catch {
-      throw new Error(`Cannot reach the UniChat API at ${apiBase || window.location.origin}. Start the backend and check its CORS settings.`);
+      throw new Error(`Cannot reach the UniChat API at ${API_BASE_URL || window.location.origin}. Start the backend and check its CORS settings.`);
     }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Something went wrong. Please try again.');

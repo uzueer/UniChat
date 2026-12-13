@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Avatar } from '../components/Avatar.jsx';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
+import { fallbackIceServers, loadIceServers } from '../config/iceServers.js';
 import '../styles/spaces.css';
 
 const tokenKey = 'unichat_access_token';
 const token = localStorage.getItem(tokenKey);
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 
 async function request(path, options = {}) {
-  const response = await fetch(`${apiBase}${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, ...options.headers } });
+  const response = await fetch(apiUrl(path), { ...options, headers: { Authorization: `Bearer ${token}`, ...options.headers } });
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) { localStorage.removeItem(tokenKey); window.location.replace('/auth.html'); }
   if (!response.ok) throw new Error(payload.error || 'Could not complete that request.');
@@ -26,6 +27,7 @@ function RemoteAudio({ stream, name }) {
 export default function SpacesPage() {
   const [user, setUser] = useState(null);
   const userRef = useRef(null);
+  const iceServersRef = useRef(fallbackIceServers);
   const [rooms, setRooms] = useState([]);
   const [activeRoom, setActiveRoom] = useState(null);
   const activeRoomRef = useRef(null);
@@ -75,10 +77,7 @@ export default function SpacesPage() {
     const theyCanSpeak = other.role !== 'listener';
     if (!iCanSpeak && !theyCanSpeak) return null;
 
-    const connection = new RTCPeerConnection({ iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    ] });
+    const connection = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peersRef.current.set(remoteUserId, { connection, name: other.displayName });
     if (iCanSpeak) localStreamRef.current.getAudioTracks().forEach((track) => connection.addTrack(track, localStreamRef.current));
     else connection.addTransceiver('audio', { direction: 'recvonly' });
@@ -120,10 +119,15 @@ export default function SpacesPage() {
   useEffect(() => {
     if (!token) { window.location.replace('/auth.html'); return undefined; }
     let mounted = true;
-    Promise.all([request('/auth/me'), request('/spaces')]).then(([profile, roomList]) => {
+    Promise.all([
+      request('/auth/me'),
+      request('/spaces'),
+      loadIceServers(token).catch(() => fallbackIceServers),
+    ]).then(([profile, roomList, iceServers]) => {
       if (!mounted) return;
+      iceServersRef.current = iceServers;
       setUser(profile.user); setRooms(roomList.spaces);
-      const socket = io(apiBase || '/', { auth: { token } }); socketRef.current = socket;
+      const socket = io(API_BASE_URL || '/', { auth: { token } }); socketRef.current = socket;
       socket.on('connect', () => { setConnected(true); setError(''); void loadRooms(); });
       socket.on('disconnect', () => {
         setConnected(false); setBusy(false); closePeers();

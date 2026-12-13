@@ -5,11 +5,11 @@ import { Avatar, AuthenticatedImage } from '../components/Avatar.jsx';
 import ProfilePictureEditor from '../components/ProfilePictureEditor.jsx';
 import StudentDirectory from '../components/StudentDirectory.jsx';
 import { uploadFormData } from '../components/upload.js';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
 import '../styles/community.css';
 
 const tokenKey = 'unichat_access_token';
 const token = localStorage.getItem(tokenKey);
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 const characterSegments = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const graphemes = (value) => characterSegments ? [...characterSegments.segment(value)].map((part) => part.segment) : Array.from(value);
 const postCharacterLimit = 1200;
@@ -24,7 +24,7 @@ const prettyDate = (value) => {
 async function api(path, options = {}) {
   const headers = { Authorization: `Bearer ${token}`, ...options.headers };
   if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`${apiBase}${path}`, { ...options, headers });
+  const response = await fetch(apiUrl(path), { ...options, headers });
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) { localStorage.removeItem(tokenKey); window.location.replace('/auth.html'); }
   if (!response.ok) throw new Error(payload.error || 'Could not complete that request.');
@@ -177,7 +177,7 @@ export default function CommunityPage() {
       if (!active) return;
       setUser(result.user);
       localStorage.setItem('unichat_user_id', result.user.id);
-      const socket = io(apiBase || '/', { auth: { token } });
+      const socket = io(API_BASE_URL || '/', { auth: { token } });
       socketRef.current = socket;
       socket.on('connect_error', () => notify('Live updates are reconnecting. You can still refresh the feed.'));
       socket.on('community:post-created', (post) => {

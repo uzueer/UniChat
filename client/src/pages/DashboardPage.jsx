@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Avatar } from '../components/Avatar.jsx';
 import ProfilePictureEditor from '../components/ProfilePictureEditor.jsx';
+import { API_BASE_URL, apiUrl } from '../config/api.js';
 import '../styles/dashboard.css';
 
 const tokenKey = 'unichat_access_token';
-const apiBase = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:8000' : '';
 export default function DashboardPage() {
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -18,7 +18,7 @@ export default function DashboardPage() {
     if (!token) { window.location.replace('/auth.html'); return; }
     let active = true;
     let socket;
-    fetch(`${apiBase}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(apiUrl('/auth/me'), { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
         if (response.status === 401) {
@@ -33,7 +33,7 @@ export default function DashboardPage() {
         if (!active) return;
         setUser(payload.user);
         localStorage.setItem('unichat_user_id', payload.user.id);
-        socket = io(apiBase || '/', { auth: { token } });
+        socket = io(API_BASE_URL || '/', { auth: { token } });
         socket.on('presence:online', (result) => setOnlineStudents(Array.isArray(result?.students) ? result.students : []));
         socket.on('profile:updated', ({ userId, avatar: nextAvatar }) => {
           setUser((current) => current?.id === userId ? { ...current, avatar: nextAvatar } : current);
@@ -47,7 +47,7 @@ export default function DashboardPage() {
 
   const logout = async () => {
     const token = localStorage.getItem(tokenKey);
-    try { await fetch(`${apiBase}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); } catch { /* Clear the local session if the API is offline. */ }
+    try { await fetch(apiUrl('/auth/logout'), { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); } catch { /* Clear the local session if the API is offline. */ }
     localStorage.removeItem(tokenKey);
     window.location.replace('/auth.html');
   };
