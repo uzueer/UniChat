@@ -1,5 +1,5 @@
-.google-login{display:flex;justify-content:center;min-height:44px;width:100%;margin:8px 0 16px}
-.google-login>div{max-width:100%}
+.google-login{display:flex;justify-content:center;min-height:44px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:8px 0 16px}
+.google-login>div,.google-login iframe{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .google-login.is-loading{opacity:.65;pointer-events:none}
 .google-unconfigured{width:100%;height:44px;border:1px solid #747775;border-radius:4px;background:#f8f9fa;color:#5f6368;font:500 14px Arial,sans-serif}
 .auth-progress,.google-note{font-size:10px;line-height:1.6;text-align:center;opacity:.75;margin:10px 0}

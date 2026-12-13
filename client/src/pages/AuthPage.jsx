@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import Link from '../components/RouteLink.jsx';
 import { API_BASE_URL, apiUrl } from '../config/api.js';
@@ -12,6 +12,23 @@ function AuthContent({ googleReady }) {
   const [message, setMessage] = useState('');
   const [messageKind, setMessageKind] = useState('');
   const [loading, setLoading] = useState(false);
+  const googleButtonContainerRef = useRef(null);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(400);
+
+  useEffect(() => {
+    const container = googleButtonContainerRef.current;
+    if (!container) return;
+
+    const updateWidth = () => {
+      const width = Math.floor(container.getBoundingClientRect().width);
+      if (width > 0) setGoogleButtonWidth(width);
+    };
+    updateWidth();
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   const request = async (path, options = {}) => {
     let response;
@@ -65,9 +82,9 @@ function AuthContent({ googleReady }) {
       </section>
       <section className="auth-card" aria-labelledby="form-title"><div className="auth-sticker" aria-hidden="true">☺</div>
         <div className="form-heading"><p className="form-kicker">GOOGLE ACCESS <span>✳</span></p><h2 id="form-title">WELCOME<br/>TO UniChat.</h2><p className="form-copy">Use one Google account to join your campus community and pick up where you left off.</p></div>
-        <div className={`google-login ${loading ? 'is-loading' : ''}`}>
+        <div ref={googleButtonContainerRef} className={`google-login ${loading ? 'is-loading' : ''}`}>
           {googleReady
-            ? <GoogleLogin onSuccess={handleGoogleSuccess} onError={() => { setMessageKind('error'); setMessage('Google sign-in was canceled or could not be opened. Please try again.'); }} text="continue_with" shape="rectangular" theme="outline" size="large" width="400" />
+            ? <GoogleLogin onSuccess={handleGoogleSuccess} onError={() => { setMessageKind('error'); setMessage('Google sign-in was canceled or could not be opened. Please try again.'); }} text="continue_with" shape="rectangular" theme="outline" size="large" width={String(googleButtonWidth)} />
             : <button className="google-unconfigured" type="button" disabled>Continue with Google</button>}
         </div>
         {!googleReady && <p className="auth-message" data-kind="error" role="status">Google sign-in needs a client ID in the frontend and backend environment files.</p>}
