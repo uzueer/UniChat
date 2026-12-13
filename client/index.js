@@ -4,7 +4,7 @@ let socket;
 let peer;
 let remoteSocket;
 let type;
-let roomid;
+let roomid; 
 
 document.addEventListener("DOMContentLoaded", () => {
   const startBtn = document.getElementById("start-btn");
@@ -42,7 +42,8 @@ function initSocket() {
   const button = document.getElementById('send');
   const inputBox = document.querySelector('input');
 
-  socket = io('/');
+  const SOCKET_SERVER = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8000' : '/';
+  socket = io(SOCKET_SERVER);
 
   socket.on("connect", () => {
     console.log("Connected:", socket.id);
@@ -55,10 +56,46 @@ function initSocket() {
   socket.on('remote-socket', async (id) => {
     remoteSocket = id;
 
+      let token = localStorage.getItem('token');
     document.querySelector('.modal').style.display = 'none';
 
-    // ✅ FINAL FIX: STUN + TURN
-    peer = new RTCPeerConnection({
+        renderHome();
+      });
+
+      function renderHome() {
+        const home = document.getElementById('home');
+        if (!token) {
+          home.innerHTML = `
+            <div>
+              <input id="username" placeholder="Username" />
+              <input id="password" type="password" placeholder="Password" />
+              <button id="login-btn">Login</button>
+              <div id="login-error" style="color:red"></div>
+            </div>
+          `;
+
+          document.getElementById('login-btn').addEventListener('click', async () => {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const base = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8000' : '';
+            try {
+              const res = await fetch(`${base}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+              });
+              if (!res.ok) throw new Error('Login failed');
+              const data = await res.json();
+              token = data.token;
+              localStorage.setItem('token', token);
+              showStartButton();
+            } catch (err) {
+              document.getElementById('login-error').innerText = 'Login failed. Provide username and password.';
+            }
+          });
+        } else {
+          showStartButton();
+        }
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
         {
@@ -99,7 +136,7 @@ function initSocket() {
       console.log("Received remote stream");
       strangerVideo.srcObject = e.streams[0];
     };
-  });
+        socket = io(SOCKET_SERVER, { auth: { token } });
 
   socket.on('sdp:reply', async ({ sdp }) => {
     await peer.setRemoteDescription(new RTCSessionDescription(sdp));
