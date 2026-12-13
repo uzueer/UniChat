@@ -1,0 +1,7 @@
+button:not(:disabled),a.button,.action-card,.post-card,.person-avatar,.meet-card{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,color .18s ease,opacity .18s ease}
+button:not(:disabled):hover,a.button:hover{transform:translateY(-2px)}
+button:not(:disabled):active,a.button:active{transform:translateY(1px) scale(.985)}
+.action-card:hover,.meet-card:hover{transform:translateY(-3px);box-shadow:7px 7px var(--ink)}
+.post-card:hover{transform:translateY(-2px);box-shadow:3px 5px var(--ink)}
+.person-avatar:hover{transform:translateY(-3px) rotate(-3deg)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}

@@ -21,6 +21,34 @@ Domain → video.uzueer.in
 SSL → Let’s Encrypt
 ```
 
+## Current frontend
+
+The client is a React application built with Vite. `client/src/main.jsx` mounts the page selected by the current URL; the HTML files are Vite entry shells. The React screens are the public landing page, authentication, authenticated dashboard, Community, and random video chat.
+
+```text
+client/
+├── index.html, auth.html, dashboard.html, community.html, random-chat.html  # Vite mount shells
+├── public/images/                                                           # Referenced static assets
+└── src/
+    ├── main.jsx
+    ├── components/                                                          # Shared React components
+    ├── pages/                                                               # Five React page components
+    └── styles/                                                              # Page-scoped styles and shared motion
+
+server/src/
+├── index.ts, authRoutes.ts, community.ts, randomChat.ts
+├── auth.ts, database.ts
+└── models/                                                                  # Mongoose schemas
+```
+
+Run the frontend locally with:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
 ---
 
 # ⚙️ 2. Backend Deployment (Docker)

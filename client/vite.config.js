@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  plugins: [react()],
   build: {
     rollupOptions: {
       input: {
@@ -9,6 +11,7 @@ export default defineConfig({
         auth: resolve(__dirname, 'auth.html'),
         randomChat: resolve(__dirname, 'random-chat.html'),
         community: resolve(__dirname, 'community.html'),
+        dashboard: resolve(__dirname, 'dashboard.html'),
       },
     },
   },

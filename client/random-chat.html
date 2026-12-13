@@ -3,37 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f4efeb" />
-    <title>Random chat — UniChat</title>
+    <meta name="theme-color" content="#F5F0EB" />
+    <title>random chat — UniChat</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/random-chat.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <header class="chat-header">
-      <a class="wordmark" href="/">UNI<span>CHAT</span><i>®</i></a>
-      <div class="chat-header-right"><span class="privacy-label">UNIVERSITY STUDENTS ONLY</span><button id="logout" class="text-button" type="button">Log out ↗</button></div>
-    </header>
-    <main class="chat-layout">
-      <section class="stage" aria-label="Video conversation">
-        <div class="stage-top"><a href="/" class="back-link">← Home</a><span id="connection-state" class="state-pill" data-state="idle"><i></i><span>Ready when you are</span></span></div>
-        <div class="video-grid">
-          <div class="remote-video"><video id="remote-video" autoplay playsinline></video><div id="remote-placeholder" class="video-placeholder"><span class="placeholder-mark">✳</span><strong>YOUR NEXT<br />HELLO IS OUT THERE.</strong><span>Start matching to meet another student.</span></div><span id="peer-name" class="video-name" hidden></span></div>
-          <div class="local-video"><video id="local-video" autoplay muted playsinline></video><span>YOU</span></div>
-        </div>
-        <div class="call-controls"><button id="camera-toggle" class="control-button" type="button" disabled>Camera on</button><button id="mic-toggle" class="control-button" type="button" disabled>Mic on</button><button id="start-match" class="primary-button" type="button" disabled>Find a student ↗</button><button id="next-match" class="control-button" type="button" disabled>Next student ↗</button><button id="leave-match" class="leave-button" type="button" disabled>Leave</button></div>
-        <p class="secure-note">Camera and microphone work on localhost or a secure HTTPS connection. Your university email stays private.</p>
-      </section>
-      <aside class="conversation" aria-label="Conversation">
-        <div class="conversation-heading"><div><p class="eyebrow">SAY HELLO</p><h1>THE CHAT.</h1></div><span class="chat-spark">✳</span></div>
-        <div id="messages" class="messages" aria-live="polite"><div class="empty-chat">Messages with your new connection will show up here.</div></div>
-        <div id="attachment-preview" class="attachment-preview" hidden></div>
-        <form id="message-form" class="message-form"><input id="message-input" maxlength="2000" placeholder="Write a message…" autocomplete="off" disabled aria-label="Message"/><button id="send-message" type="submit" disabled aria-label="Send message">↗</button></form>
-        <div class="share-row"><label for="file-input" class="share-button" id="share-label" aria-disabled="true">＋ Share a file <small>10 MB max</small></label><input id="file-input" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain" disabled/><span>JPG, PNG, GIF, WEBP, PDF, TXT</span></div>
-      </aside>
-    </main>
-    <p id="app-message" class="app-message" role="status" aria-live="polite"></p>
-    <script type="module" src="/random-chat.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
